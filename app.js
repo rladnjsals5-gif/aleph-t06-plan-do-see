@@ -115,7 +115,7 @@
     $("planPriority").value = "2";
     $("planEstimated").value = "60";
     $("planReason").value = "";
-    $("planSaveButton").textContent = "+ 새 계획 저장";
+    $("savePlanButton").textContent = "+ 새 계획 저장";
     $("planHint").textContent = "처음 저장하면 수정 이력 0차가 생성됩니다.";
     $("selectedPlanLabel").textContent = "새로운 계획을 작성하는 중입니다.";
   }
@@ -129,7 +129,7 @@
     $("planPriority").value = String(p.priority);
     $("planCriteria").value = p.done_criteria;
     $("planReason").value = "";
-    $("planSaveButton").textContent = "계획 수정 및 이력 저장";
+    $("savePlanButton").textContent = "계획 수정 및 이력 저장";
     $("planHint").textContent = "수정하면 1차, 2차…로 이전 내용이 남습니다. 변경 이유를 입력하세요.";
     $("selectedPlanLabel").textContent = "선택된 계획 #" + p.id + " · " + p.title;
   }
