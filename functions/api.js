@@ -71,6 +71,22 @@ async function processAction(db, body) {
       .bind(id, v.title, v.planned_start, v.estimated_minutes, v.priority, v.done_criteria, "최초 계획", at).run();
     return { id, message: "계획과 최초 이력(0차)을 저장했습니다." };
   }
+  if (action === "plan.seed_next") {
+    const from = positiveId(body.source_plan_id, "이전 계획 ID");
+    const old = await db.prepare("SELECT p.estimated_minutes,r.top_improvement,r.next_plan_action FROM retrospectives r JOIN plans p ON p.id=r.plan_id WHERE r.plan_id=?")
+      .bind(from).first();
+    if (!old) fail("먼저 회고를 저장해야 다음 계획을 생성할 수 있습니다.", 404);
+    const title = ("실천: " + old.next_plan_action).slice(0, 110);
+    const criteria = ("이전 회고 #" + from + "의 가장 중요한 개선점: " + old.top_improvement + " / 실천: " + old.next_plan_action).slice(0, 800);
+    const plannedStart = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const duration = Math.max(1, Math.min(10080, Number(old.estimated_minutes)));
+    const result = await db.prepare("INSERT INTO plans(title,planned_start,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?)")
+      .bind(title, plannedStart, duration, 2, criteria, at, at).run();
+    const id = result.meta.last_row_id;
+    await db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,0,?,?,?,?,?,?,?)")
+      .bind(id, title, plannedStart, duration, 2, criteria, "회고 #" + from + "의 우선 개선점 반영", at).run();
+    return { id, source_plan_id: from, message: "이전 회고의 핵심 개선점을 새 계획에 반영했습니다." };
+  }
   if (action === "plan.update") {
     const id = positiveId(body.id), v = planData(body);
     const reason = textField(body.change_reason, "변경 이유", 400);
