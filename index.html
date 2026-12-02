@@ -3,10 +3,10 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
- <meta name="theme-color" content="#f4f6fb">
- <meta name="description" content="SKT ALEPH T06 — 계획, 실행, 회고를 데이터베이스로 연결하는 Plan·Do·See 학습 다이어리">
+ <meta name="theme-color" content="#f5f5ef">
+ <meta name="description" content="하루공부 — 학습 계획, 공부 시간, 회고를 한곳에서 관리하는 다이어리">
  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
- <title>PLAN / DO / SEE — T06 Learning Diary</title>
+ <title>하루공부 | 학습 다이어리</title>
  <link rel="stylesheet" href="/styles.css">
  <script defer src="/app.js"></script>
 </head>
@@ -14,35 +14,35 @@
  <a class="skip-link" href="#main">본문으로 바로가기</a>
  <div class="app-shell">
   <aside class="sidebar" aria-label="주요 탐색">
-   <a class="logo" href="#top" aria-label="Plan Do See 홈">
-    <span class="logo-glyph" aria-hidden="true">◈</span>
-    <span>PLAN<span class="logo-accent">/DO</span>/SEE<small>LEARNING WORKSPACE</small></span>
+   <a class="logo" href="#top" aria-label="하루공부 홈">
+    <span class="logo-glyph" aria-hidden="true">▤</span>
+    <span>하루공부<small>나의 학습 다이어리</small></span>
    </a>
-   <p class="sidebar-title">WORKSPACE</p>
+   <p class="sidebar-title">학습 메뉴</p>
    <nav class="side-nav">
-    <a href="#overview" class="active"><span aria-hidden="true">▦</span> 한눈에 보기</a>
-    <a href="#plan"><span aria-hidden="true">✎</span> 계획 · PLAN</a>
+    <a href="#overview" class="active"><span aria-hidden="true">▦</span> 학습 홈</a>
+    <a href="#plan"><span aria-hidden="true">✎</span> 계획 세우기</a>
     <a href="#tasks"><span aria-hidden="true">☷</span> 할 일 관리</a>
-    <a href="#execution"><span aria-hidden="true">▷</span> 실행 · DO</a>
-    <a href="#reflection"><span aria-hidden="true">◎</span> 회고 · SEE</a>
+    <a href="#execution"><span aria-hidden="true">▷</span> 공부 기록</a>
+    <a href="#reflection"><span aria-hidden="true">◎</span> 학습 회고</a>
     <a href="#history"><span aria-hidden="true">≡</span> 수정 이력</a>
    </nav>
-   <div class="sidebar-bottom"><span class="online-pulse"></span><span>Cloudflare Pages<br><strong>D1 DATABASE</strong></span></div>
+   <div class="sidebar-bottom"><span class="online-pulse"></span><span>학습 기록 저장소<br><strong>Cloudflare D1</strong></span></div>
   </aside>
   <div class="work-area" id="top">
    <header class="topbar">
-    <div><span class="breadcrumbs">SKT ALEPH <span aria-hidden="true">/</span> T06 <span aria-hidden="true">/</span> DIARY</span><h1>Plan · Do · See</h1></div>
+    <div><span class="breadcrumbs">나의 기록 <span aria-hidden="true">/</span> 학습 다이어리</span><h1>학습 다이어리</h1></div>
     <div class="header-actions"><span class="db-chip" id="dbChip" role="status">● 데이터 연결 확인 중</span><button class="button button-ghost" id="reloadData" type="button">↻ 새로고침</button></div>
    </header>
    <main id="main">
     <div class="notice notice-public" role="note"><span aria-hidden="true">ⓘ</span><div><strong>공개 실습용 공간입니다.</strong> 로그인이 없어 다른 방문자도 저장된 데이터를 보거나 변경할 수 있습니다. 실명·개인정보·비밀번호를 입력하지 마세요.</div></div>
     <section class="overview" id="overview" aria-label="학습 다이어리 요약">
       <div class="welcome">
-       <p class="eyebrow">BUILD A BETTER ROUTINE</p>
-       <h2>계획이 실행이 되고,<br><span>실행이 다음 성장으로.</span></h2>
-       <p>목표를 세우고, 실제 시간을 기록하고, 회고를 다음 계획에 연결하세요. 모든 기록은 브라우저가 아닌 D1 데이터베이스에 저장됩니다.</p>
-       <a class="button button-light" href="#plan">+ 첫 계획 만들기 <span aria-hidden="true">↗</span></a>
-       <div class="welcome-orbit" aria-hidden="true"></div>
+       <p class="eyebrow">오늘의 학습</p>
+       <h2>오늘은 무엇을 공부할까요?</h2>
+       <p>공부할 계획을 선택하거나 새로 세우고, 실제 공부 시간을 기록해 보세요.</p>
+       <div class="quick-actions" aria-label="학습 바로가기"><a class="button button-primary" href="#plan">계획 선택·작성</a><a class="button button-outline" href="#tasks">할 일 확인</a><a class="button button-outline" href="#execution">공부 시작·종료</a></div>
+       
       </div>
       <div class="kpi-grid">
        <article class="kpi"><span class="kpi-icon blue">▣</span><span>등록된 계획</span><strong id="kpiPlans">—</strong><small>서버에 저장된 계획</small></article>
@@ -54,7 +54,7 @@
     <div class="main-layout">
      <div class="primary-column">
       <section id="plan" class="panel">
-       <div class="panel-head"><div><p class="eyebrow">01 / PLAN</p><h2>나의 학습 계획</h2><p>예상 시간과 완료 기준을 정하고, 수정할 때마다 이력을 저장합니다.</p></div><button type="button" id="newPlanButton" class="button button-ghost">+ 새 계획</button></div>
+       <div class="panel-head"><div><p class="eyebrow">01 · 계획</p><h2>학습 계획</h2><p>공부할 내용과 예상 시간, 완료 기준을 정하세요.</p></div><button type="button" id="newPlanButton" class="button button-ghost">+ 새 계획</button></div>
        <div class="plan-pills" id="planList" aria-label="저장된 계획 선택"><div class="empty">계획을 불러오는 중입니다.</div></div>
        <p id="selectedPlanLabel" class="selected-plan">새로운 계획을 작성합니다.</p>
        <form id="planForm" class="form-grid">
@@ -69,7 +69,7 @@
       </section>
 
       <section id="tasks" class="panel">
-       <div class="panel-head"><div><p class="eyebrow">02 / TASK BOARD</p><h2>할 일 관리</h2><p>추가·수정·삭제와 검색·필터·정렬을 지원합니다.</p></div><span class="pill" id="taskCount">0개</span></div>
+       <div class="panel-head"><div><p class="eyebrow">02 · 할 일</p><h2>할 일 관리</h2><p>선택한 계획을 작은 학습 단위로 나누어 관리하세요.</p></div><span class="pill" id="taskCount">0개</span></div>
        <form id="taskForm" class="form-grid">
         <div class="field span-2"><label for="taskTitle">할 일 <span>*</span></label><input id="taskTitle" maxlength="110" placeholder="예: 파일 권한 변경 실습" required></div>
         <div class="field"><label for="taskStatus">진행 상태</label><select id="taskStatus"><option value="todo">할 일</option><option value="doing">진행 중</option><option value="done">완료</option></select></div>
@@ -88,14 +88,14 @@
       </section>
 
       <section id="execution" class="panel">
-       <div class="panel-head"><div><p class="eyebrow">03 / DO</p><h2>실제 실행 기록</h2><p>시작과 종료 시각은 서버가 기록하며, 완료 요청을 반복해도 하나만 남깁니다.</p></div><span class="pill" id="runCount">0건</span></div>
+       <div class="panel-head"><div><p class="eyebrow">03 · 실행</p><h2>공부 시간 기록</h2><p>공부를 시작할 때 기록을 시작하고, 마치면 종료하세요. 서버가 실제 시간을 저장합니다.</p></div><span class="pill" id="runCount">0건</span></div>
        <div id="runTasks" class="run-tasks"><div class="empty">할 일을 등록하면 실행할 수 있습니다.</div></div>
        <div class="field"><label for="runReason">실행 시 변경·지연 이유 <small>(종료할 때 입력, 선택)</small></label><textarea id="runReason" rows="2" maxlength="500" placeholder="예: 명령어 오류를 해결하느라 시간이 더 걸림"></textarea></div>
        <h3 class="subhead">실행 기록</h3><div id="runHistory" class="run-history"><div class="empty">아직 실행 기록이 없습니다.</div></div>
       </section>
 
       <section id="reflection" class="panel">
-       <div class="panel-head"><div><p class="eyebrow">04 / SEE</p><h2>예상과 실제를 비교하는 회고</h2><p>모든 시간을 초 단위로 비교하고, 가장 중요한 개선점을 다음 계획에 반영합니다.</p></div><span class="pill">RETROSPECTIVE</span></div>
+       <div class="panel-head"><div><p class="eyebrow">04 · 회고</p><h2>학습 회고</h2><p>예상 시간과 실제 시간을 비교하고 다음 공부에서 개선할 점을 남기세요.</p></div><span class="pill">학습 정리</span></div>
        <div class="retro-stats" id="retroStats"><div class="mini-stat"><span>예상 시간</span><strong id="retroEstimated">—</strong></div><div class="mini-stat"><span>실제 시간</span><strong id="retroActual">—</strong></div><div class="mini-stat"><span>차이</span><strong id="retroDeviation">—</strong></div></div>
        <p id="retroTip" class="sort-note">실행 완료 기록이 있어야 회고를 저장할 수 있습니다.</p>
        <form id="retroForm" class="form-grid">
@@ -109,20 +109,20 @@
      </div>
      <aside class="secondary-column" aria-label="계획 상세 및 기록">
       <section class="panel compact" id="history">
-       <div class="panel-head"><div><p class="eyebrow">AUDIT TRAIL</p><h2>계획 수정 이력</h2></div><span class="pill" id="revisionCount">0회 수정</span></div>
+       <div class="panel-head"><div><p class="eyebrow">변경 기록</p><h2>계획 수정 이력</h2></div><span class="pill" id="revisionCount">0회 수정</span></div>
        <p class="small-hint">변경 전 내용도 지워지지 않습니다. 최초 생성은 0차, 이후 수정은 1차부터 표시됩니다.</p>
        <div id="revisionList" class="revision-list"><div class="empty">계획 생성 후 이력이 나타납니다.</div></div>
       </section>
       <section class="panel compact help-panel">
-       <p class="eyebrow">HOW IT WORKS</p><h2>기록은 어디에 남나요?</h2>
-       <div class="db-illustration"><span>브라우저</span><b aria-hidden="true">→</b><span>Pages Function</span><b aria-hidden="true">→</b><span>Cloudflare D1</span></div>
+       <p class="eyebrow">기록 관리</p><h2>학습 기록 보관</h2>
+       <div class="db-illustration"><span>브라우저</span><b aria-hidden="true">→</b><span>서버 API</span><b aria-hidden="true">→</b><span>Cloudflare D1</span></div>
        <p>이 웹사이트의 기록은 서버 데이터베이스에 저장됩니다. 같은 URL을 새로고침해도 기록을 다시 조회합니다.</p>
-       <a class="button button-outline wide" id="exportData" href="/api?view=export" download="t06-plan-do-see.json">↓ DB 기록 JSON 내보내기</a>
+       <a class="button button-outline wide" id="exportData" href="/api?view=export" download="t06-plan-do-see.json">↓ 학습 기록 내보내기 (JSON)</a>
        <p class="small-hint">다운로드는 현재 저장된 실습 데이터의 백업입니다. 공개 테스트 데이터만 이용하세요.</p>
       </section>
      </aside>
     </div>
-    <footer><strong>PLAN/DO/SEE</strong><span>SKT ALEPH · T06 · D1 backed learning diary · Asia/Seoul</span><span>Made for practice, not private notes.</span></footer>
+    <footer><strong>하루공부</strong><span>SKT ALEPH · T06 학습 다이어리 · 한국 시간 기준</span><span>공개 실습용 서비스</span></footer>
    </main>
   </div>
  </div>
