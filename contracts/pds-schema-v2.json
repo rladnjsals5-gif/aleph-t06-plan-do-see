@@ -6,7 +6,8 @@
     "engine": "Cloudflare D1 (SQLite)",
     "name": "aleph-t06-diary",
     "binding": "DB",
-    "schema_source": "schema.sql"
+    "schema_source": "schema.sql",
+    "migration": "migrations/002-required-fields.sql (기존 DB에 1회 적용; 데이터 삭제 없음)"
   },
   "tables": {
     "plans": {
@@ -49,6 +50,12 @@
           "nullable": false,
           "format": "date-time",
           "default": "CURRENT_TIMESTAMP"
+        },
+        "planned_end": {
+          "type": "TEXT",
+          "nullable": true,
+          "format": "date-time",
+          "note": "기존 기록 미입력은 NULL. 새 등록·수정 시 필수이며 시작 이상."
         }
       }
     },
@@ -98,6 +105,12 @@
           "nullable": false,
           "format": "date-time",
           "default": "CURRENT_TIMESTAMP"
+        },
+        "planned_end": {
+          "type": "TEXT",
+          "nullable": true,
+          "format": "date-time",
+          "note": "기존 기록 미입력은 NULL. 새 등록·수정 시 필수이며 시작 이상."
         }
       },
       "unique": [
@@ -162,6 +175,12 @@
           "nullable": false,
           "format": "date-time",
           "default": "CURRENT_TIMESTAMP"
+        },
+        "tag": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": "",
+          "max_length_api": 100
         }
       }
     },
@@ -307,16 +326,24 @@
     ],
     "nullable": [
       "tasks.due_at",
-      "executions.ended_at"
+      "executions.ended_at",
+      "plans.planned_end",
+      "plan_revisions.planned_end"
     ],
-    "next_plan_start": "회고 기반 계획 생성 시 서버 현재 시각 + 24시간"
+    "next_plan_start": "서버 현재 시각 + 24시간; 종료는 시작 + 계획 예상 시간"
   },
   "time_rules": {
     "plan_and_task_estimates": "정수 분",
     "actual_execution": "max(0, floor((ended_at - started_at)/1000)) 정수 초",
-    "retrospective_estimated": "plans.estimated_minutes * 60",
+    "retrospective_estimated": "해당 계획의 할 일 estimated_minutes 합 × 60",
     "retrospective_actual": "해당 계획의 종료된 실행 duration_seconds 합",
-    "retrospective_deviation": "actual_seconds - estimated_seconds"
+    "retrospective_deviation": "actual_seconds - estimated_seconds",
+    "counts": {
+      "planned": "현재 할 일 수",
+      "done": "현재 done 상태 수",
+      "late": "미완료이며 마감일의 서울 날짜가 오늘보다 앞선 할 일 수",
+      "blocked": "공백이 아닌 막힘 사유가 있는 실행이 하나 이상인 할 일 수"
+    }
   },
   "application_rules": {
     "initial_revision": 0,
@@ -352,13 +379,6 @@
       "retrospectives",
       "server_time"
     ],
-    "snapshot_limits": {
-      "plans": 200,
-      "revisions": 1000,
-      "tasks": 1000,
-      "executions": 1500,
-      "retrospectives": 200
-    },
     "export_format": "JSON; 현재 snapshot 범위",
     "public_access": "로그인 없음. 공개 실습 데이터 전용. 개인정보·비밀값 금지."
   }

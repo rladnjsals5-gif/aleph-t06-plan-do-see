@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS plans (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
   planned_start TEXT NOT NULL,
+  planned_end TEXT,
   estimated_minutes INTEGER NOT NULL,
   priority INTEGER NOT NULL DEFAULT 2,
   done_criteria TEXT NOT NULL,
@@ -18,6 +19,7 @@ CREATE TABLE IF NOT EXISTS plan_revisions (
   revision_number INTEGER NOT NULL,
   title TEXT NOT NULL,
   planned_start TEXT NOT NULL,
+  planned_end TEXT,
   estimated_minutes INTEGER NOT NULL,
   priority INTEGER NOT NULL,
   done_criteria TEXT NOT NULL,
@@ -38,6 +40,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   estimated_minutes INTEGER NOT NULL DEFAULT 30
     CHECK (estimated_minutes >= 0),
   due_at TEXT,
+  tag TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (plan_id) REFERENCES plans(id)
