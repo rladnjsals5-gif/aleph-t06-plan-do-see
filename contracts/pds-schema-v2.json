@@ -1,0 +1,365 @@
+{
+  "version": 2,
+  "project": "SKT ALEPH T06 하루공부 (Plan-Do-See)",
+  "description": "현재 저장소 schema.sql, functions/api.js, app.js 기준 데이터 계약 문서. DB 마이그레이션 명령이 아니다.",
+  "database": {
+    "engine": "Cloudflare D1 (SQLite)",
+    "name": "aleph-t06-diary",
+    "binding": "DB",
+    "schema_source": "schema.sql"
+  },
+  "tables": {
+    "plans": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "primary_key": true,
+          "autoincrement": true
+        },
+        "title": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "planned_start": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time"
+        },
+        "estimated_minutes": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "priority": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": 2
+        },
+        "done_criteria": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "created_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time",
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time",
+          "default": "CURRENT_TIMESTAMP"
+        }
+      }
+    },
+    "plan_revisions": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "primary_key": true,
+          "autoincrement": true
+        },
+        "plan_id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "plans.id"
+        },
+        "revision_number": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "title": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "planned_start": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time"
+        },
+        "estimated_minutes": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "priority": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "done_criteria": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "change_reason": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "created_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time",
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "unique": [
+        [
+          "plan_id",
+          "revision_number"
+        ]
+      ]
+    },
+    "tasks": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "primary_key": true,
+          "autoincrement": true
+        },
+        "plan_id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "plans.id"
+        },
+        "title": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "status": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": "todo",
+          "enum": [
+            "todo",
+            "doing",
+            "done"
+          ]
+        },
+        "priority": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": 2,
+          "minimum": 1,
+          "maximum": 3
+        },
+        "estimated_minutes": {
+          "type": "INTEGER",
+          "nullable": false,
+          "default": 30,
+          "minimum": 0
+        },
+        "due_at": {
+          "type": "TEXT",
+          "nullable": true,
+          "format": "date-time"
+        },
+        "created_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time",
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time",
+          "default": "CURRENT_TIMESTAMP"
+        }
+      }
+    },
+    "executions": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "primary_key": true,
+          "autoincrement": true
+        },
+        "task_id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "tasks.id"
+        },
+        "started_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time"
+        },
+        "ended_at": {
+          "type": "TEXT",
+          "nullable": true,
+          "format": "date-time"
+        },
+        "duration_seconds": {
+          "type": "INTEGER",
+          "nullable": true,
+          "minimum": 0
+        },
+        "change_reason": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": ""
+        },
+        "finish_token": {
+          "type": "TEXT",
+          "nullable": true,
+          "unique": true
+        },
+        "created_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time",
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "checks": [
+        "ended_at, duration_seconds, finish_token 모두 NULL 또는 모두 NOT NULL"
+      ]
+    },
+    "retrospectives": {
+      "columns": {
+        "id": {
+          "type": "INTEGER",
+          "primary_key": true,
+          "autoincrement": true
+        },
+        "plan_id": {
+          "type": "INTEGER",
+          "nullable": false,
+          "references": "plans.id",
+          "unique": true
+        },
+        "estimated_seconds": {
+          "type": "INTEGER",
+          "nullable": false,
+          "minimum": 0
+        },
+        "actual_seconds": {
+          "type": "INTEGER",
+          "nullable": false,
+          "minimum": 0
+        },
+        "deviation_seconds": {
+          "type": "INTEGER",
+          "nullable": false
+        },
+        "went_well": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": ""
+        },
+        "problem": {
+          "type": "TEXT",
+          "nullable": false,
+          "default": ""
+        },
+        "top_improvement": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "next_plan_action": {
+          "type": "TEXT",
+          "nullable": false
+        },
+        "created_at": {
+          "type": "TEXT",
+          "nullable": false,
+          "format": "date-time",
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "checks": [
+        "deviation_seconds = actual_seconds - estimated_seconds"
+      ]
+    }
+  },
+  "relationships": [
+    {
+      "from": "plans.id",
+      "to": "plan_revisions.plan_id",
+      "cardinality": "1:N"
+    },
+    {
+      "from": "plans.id",
+      "to": "tasks.plan_id",
+      "cardinality": "1:N"
+    },
+    {
+      "from": "tasks.id",
+      "to": "executions.task_id",
+      "cardinality": "1:N"
+    },
+    {
+      "from": "plans.id",
+      "to": "retrospectives.plan_id",
+      "cardinality": "1:0..1"
+    }
+  ],
+  "date_rules": {
+    "storage_timezone": "UTC",
+    "api_format": "ISO 8601 (Date.toISOString(), e.g. 2026-12-02T01:00:00.000Z)",
+    "display_timezone": "Asia/Seoul",
+    "datetime_local_input": "브라우저 로컬 시간대로 입력 및 편집 후 UTC ISO 문자열로 변환. 한국 시간대 브라우저 기준으로 화면 표시와 일치.",
+    "sqlite_default": "CURRENT_TIMESTAMP는 UTC; UI는 YYYY-MM-DD HH:mm:ss 형식을 UTC로 해석",
+    "server_generated": [
+      "created_at",
+      "updated_at",
+      "started_at",
+      "ended_at",
+      "server_time"
+    ],
+    "nullable": [
+      "tasks.due_at",
+      "executions.ended_at"
+    ],
+    "next_plan_start": "회고 기반 계획 생성 시 서버 현재 시각 + 24시간"
+  },
+  "time_rules": {
+    "plan_and_task_estimates": "정수 분",
+    "actual_execution": "max(0, floor((ended_at - started_at)/1000)) 정수 초",
+    "retrospective_estimated": "plans.estimated_minutes * 60",
+    "retrospective_actual": "해당 계획의 종료된 실행 duration_seconds 합",
+    "retrospective_deviation": "actual_seconds - estimated_seconds"
+  },
+  "application_rules": {
+    "initial_revision": 0,
+    "revision_update": "계획 갱신과 새 이력 추가를 D1 batch로 실행. 기존 이력 보존.",
+    "execution_finish": "이미 종료된 실행은 기존 기록 반환. finish_token = finish:<id>; ended_at IS NULL 조건으로 갱신.",
+    "task_delete": "실행 이력 있는 할 일은 삭제 거부",
+    "priority_values": {
+      "1": "높음",
+      "2": "보통",
+      "3": "낮음"
+    },
+    "plan_estimated_minutes_range": [
+      1,
+      10080
+    ],
+    "task_estimated_minutes_range": [
+      0,
+      10080
+    ]
+  },
+  "api": {
+    "path": "/api",
+    "views": [
+      "health",
+      "snapshot",
+      "export"
+    ],
+    "snapshot_keys": [
+      "plans",
+      "revisions",
+      "tasks",
+      "executions",
+      "retrospectives",
+      "server_time"
+    ],
+    "snapshot_limits": {
+      "plans": 200,
+      "revisions": 1000,
+      "tasks": 1000,
+      "executions": 1500,
+      "retrospectives": 200
+    },
+    "export_format": "JSON; 현재 snapshot 범위",
+    "public_access": "로그인 없음. 공개 실습 데이터 전용. 개인정보·비밀값 금지."
+  }
+}
