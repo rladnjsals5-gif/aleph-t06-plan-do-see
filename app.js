@@ -44,7 +44,7 @@
     const sec = Math.floor(Math.abs(Number(value) || 0));
     if (sec < 60) return showZero ? sec + "초" : "1분 미만";
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    return (h ? h + "시간 " : "") + (m ? m + "분 " : "") + (s && !h ? s + "초" : "");
+    return (h ? h + "시간 " : "") + (m ? m + "분 " : "") + (s ? s + "초" : "");
   }
   function toast(message, bad = false) {
     const n = $("toast");
@@ -112,6 +112,7 @@
     planEditMode = false;
     $("planForm").reset();
     $("planStart").value = dateInput();
+    $("planEnd").value = dateInput(new Date(Date.now() + 60 * 60000).toISOString());
     $("planPriority").value = "2";
     $("planEstimated").value = "60";
     $("planReason").value = "";
@@ -125,6 +126,7 @@
     planEditMode = true;
     $("planTitle").value = p.title;
     $("planStart").value = dateInput(p.planned_start);
+    $("planEnd").value = p.planned_end ? dateInput(p.planned_end) : "";
     $("planEstimated").value = p.estimated_minutes;
     $("planPriority").value = String(p.priority);
     $("planCriteria").value = p.done_criteria;
@@ -178,6 +180,7 @@
     $("taskPriority").value = String(task.priority);
     $("taskEstimated").value = task.estimated_minutes;
     $("taskDue").value = task.due_at ? dateInput(task.due_at) : "";
+    $("taskTag").value = task.tag || "";
     $("saveTaskButton").textContent = "할 일 수정";
     $("cancelTaskEdit").classList.remove("hidden");
     $("taskTitle").focus();
@@ -189,7 +192,7 @@
     if (!currentPlan()) { box.append(item("div", "empty", "먼저 계획을 저장하세요.")); return; }
     const query = field("taskSearch").trim().toLocaleLowerCase("ko");
     const filter = field("taskFilter"), sortBy = field("taskSort");
-    const list = all.filter(t => (!query || t.title.toLocaleLowerCase("ko").includes(query)) && (filter === "all" || t.status === filter));
+    const list = all.filter(t => (!query || (t.title + " " + (t.tag || "")).toLocaleLowerCase("ko").includes(query)) && (filter === "all" || t.status === filter));
     const comparator = (a, b) => {
       let value = 0;
       if (sortBy === "priority") value = a.priority - b.priority;
@@ -205,7 +208,7 @@
       const meta = item("div", "task-meta");
       meta.append(item("span", "status-tag " + t.status, taskStatus(t.status)));
       meta.append(item("strong", "", t.title));
-      meta.append(item("small", "", "#" + t.id + " · " + priority(t.priority) + " 우선순위 · " + t.estimated_minutes + "분" + (t.due_at ? " · 마감 " + dateLabel(t.due_at) : "")));
+      meta.append(item("small", "", "#" + t.id + " · " + priority(t.priority) + " 우선순위 · " + t.estimated_minutes + "분" + (t.due_at ? " · 마감 " + dateLabel(t.due_at) : "") + (t.tag ? " · 태그: " + t.tag : "")));
       const controls = item("div", "task-row-controls");
       const change = item("button", "small-button", "수정");
       change.type = "button"; change.addEventListener("click", () => editTask(t.id));
@@ -267,18 +270,60 @@
       e.append(item("small", "", fullDateLabel(r.created_at) + " · " + r.estimated_minutes + "분 · 우선순위 " + priority(r.priority)));
       e.append(item("p", "", "완료 기준: " + r.done_criteria));
       e.append(item("p", "", "변경 사유: " + r.change_reason));
-      e.append(item("small", "", "계획 시작: " + fullDateLabel(r.planned_start)));
+      e.append(item("small", "", "계획 시작: " + fullDateLabel(r.planned_start) + " / 종료: " + (r.planned_end ? fullDateLabel(r.planned_end) : "미기록(기존 이력)")));
       box.append(e);
     }
   }
+  function seoulDay(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+    const get = k => parts.find(p => p.type === k)?.value;
+    return get("year") + "-" + get("month") + "-" + get("day");
+  }
+  function calculateMetrics(tasks, allRuns, now = new Date()) {
+    const ids = new Set(tasks.map(t => t.id));
+    const related = allRuns.filter(r => ids.has(r.task_id));
+    const runs = related.filter(r => r.ended_at !== null);
+    const done = tasks.filter(t => t.status === "done");
+    const late = tasks.filter(t => t.status !== "done" && t.due_at && seoulDay(t.due_at) < seoulDay(now));
+    const blocked = tasks.filter(t => related.some(r => r.task_id === t.id && String(r.change_reason || "").trim()));
+    const estimated = tasks.reduce((sum,t) => sum + Number(t.estimated_minutes || 0) * 60, 0);
+    const actual = runs.reduce((sum,r) => sum + Number(r.duration_seconds || 0), 0);
+    return {tasks, runs, related, done, late, blocked, estimated, actual, deviation:actual-estimated};
+  }
+  let activeMetric = null;
+  function renderMetricEvidence(key, focus = false) {
+    const m = calculateMetrics(currentTasks(), currentRuns());
+    const names = {planned:"계획 수",done:"완료 수",late:"지연 수",blocked:"막힘 수",estimated:"예상 시간",actual:"실제 시간",deviation:"시간 차이"};
+    if (!names[key]) return;
+    activeMetric = key;
+    $("retroEvidenceTitle").textContent = names[key] + "의 근거 기록";
+    const box = $("retroEvidenceList"); box.replaceChildren();
+    const ts = key === "done" ? m.done : key === "late" ? m.late : key === "blocked" ? m.blocked : key === "actual" ? m.tasks.filter(t => m.runs.some(r => r.task_id === t.id)) : m.tasks;
+    if (!ts.length) box.append(item("p","empty","해당하는 기록이 없습니다."));
+    for (const t of ts) {
+      const row = item("div","metric-record");
+      row.append(item("strong","","#" + t.id + " " + t.title));
+      row.append(item("small","",taskStatus(t.status) + " · 예상 " + t.estimated_minutes + "분" + (t.due_at ? " · 마감 " + fullDateLabel(t.due_at) : "")));
+      if (["actual","deviation","blocked"].includes(key)) for (const r of (key === "blocked" ? m.related.filter(r => String(r.change_reason || "").trim()) : m.runs).filter(r => r.task_id === t.id)) {
+        row.append(item("small","","실행 #" + r.id + " · " + fullDateLabel(r.started_at) + " ~ " + (r.ended_at ? fullDateLabel(r.ended_at) : "진행 중") + " · " + secondsLabel(r.duration_seconds) + (r.change_reason ? " · 막힘: " + r.change_reason : "")));
+      }
+      box.append(row);
+    }
+    if (focus) { $("retroEvidence").scrollIntoView({block:"nearest"}); $("retroEvidence").focus({preventScroll:true}); }
+  }
   function renderRetro() {
-    const p = currentPlan(), runs = currentRuns().filter(r => r.ended_at !== null);
-    const estimated = p ? p.estimated_minutes * 60 : 0;
-    const actual = runs.reduce((s, r) => s + Number(r.duration_seconds || 0), 0);
-    const deviation = actual - estimated;
-    $("retroEstimated").textContent = p ? secondsLabel(estimated) : "—";
-    $("retroActual").textContent = p ? secondsLabel(actual) : "—";
-    $("retroDeviation").textContent = !p ? "—" : (deviation > 0 ? "+" : deviation < 0 ? "−" : "") + secondsLabel(deviation);
+    const p = currentPlan(), metrics = calculateMetrics(currentTasks(), currentRuns());
+    const {runs,estimated,actual,deviation} = metrics;
+    $("retroPlanned").textContent = metrics.tasks.length;
+    $("retroDone").textContent = metrics.done.length;
+    $("retroLate").textContent = metrics.late.length;
+    $("retroBlocked").textContent = metrics.blocked.length;
+    if (activeMetric) renderMetricEvidence(activeMetric);
+    $("retroEstimated").textContent = secondsLabel(estimated);
+    $("retroActual").textContent = secondsLabel(actual);
+    $("retroDeviation").textContent = (deviation > 0 ? "+" : deviation < 0 ? "−" : "") + secondsLabel(deviation);
     $("retroDeviation").className = deviation > 0 ? "over" : deviation < 0 ? "under" : "";
     $("retroTip").textContent = p ? runs.length ? "완료된 실행 " + runs.length + "건의 서버 기록을 합산했습니다. 초 단위로 비교한 뒤 화면에 읽기 쉽게 표시합니다." : "회고를 저장하려면 실행을 최소 1건 완료하세요." : "계획을 선택하세요.";
     const retro = currentRetro();
@@ -295,13 +340,14 @@
     else if (!planEditMode) $("selectedPlanLabel").textContent = "새 계획을 작성하는 중입니다. 현재 할 일과 회고는 선택된 계획을 기준으로 표시됩니다.";
   }
   function wire() {
+    for (const b of document.querySelectorAll("[data-metric]")) b.addEventListener("click", () => renderMetricEvidence(b.dataset.metric, true));
     $("newPlanButton").addEventListener("click", () => { resetPlanForm(); $("planTitle").focus(); });
     $("reloadData").addEventListener("click", async () => { const ok = await refresh(); if (ok) toast("D1에서 최신 데이터를 다시 불러왔습니다."); });
     $("planForm").addEventListener("submit", async event => {
       event.preventDefault();
       if (!$("planForm").reportValidity()) return;
       const body = { action: planEditMode ? "plan.update" : "plan.create",
-        title: field("planTitle"), planned_start: isoFromInput("planStart"),
+        title: field("planTitle"), planned_start: isoFromInput("planStart"), planned_end: isoFromInput("planEnd"),
         estimated_minutes: Number(field("planEstimated")), priority: Number(field("planPriority")),
         done_criteria: field("planCriteria") };
       if (planEditMode) {
@@ -316,7 +362,7 @@
       if (!currentPlan()) { toast("먼저 계획을 만들어 주세요.", true); return; }
       const body = { action: editingTaskId ? "task.update" : "task.create", title: field("taskTitle"),
         status: field("taskStatus"), priority: Number(field("taskPriority")), estimated_minutes: Number(field("taskEstimated")),
-        due_at: field("taskDue") ? isoFromInput("taskDue") : null };
+        due_at: field("taskDue") ? isoFromInput("taskDue") : null, tag: field("taskTag") };
       if (editingTaskId) body.id = editingTaskId;
       else body.plan_id = selectedPlan;
       const result = await mutate(body, () => resetTaskForm());
@@ -339,6 +385,7 @@
       });
     });
     $("planStart").value = dateInput();
+    $("planEnd").value = dateInput(new Date(Date.now() + 60 * 60000).toISOString());
   }
   wire();
   refresh().then(() => { if (!planEditMode) resetPlanForm(); });

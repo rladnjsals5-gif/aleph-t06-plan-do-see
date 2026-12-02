@@ -29,13 +29,18 @@ const dateField = (v, name, optional = false) => {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) || !Number.isFinite(Date.parse(s))) fail(name + "의 날짜 형식이 올바르지 않습니다.");
   return new Date(s).toISOString();
 };
-const planData = (body) => ({
+const planData = (body) => {
+  const planned_start = dateField(body.planned_start, "계획 시작");
+  const planned_end = dateField(body.planned_end, "계획 종료");
+  if (Date.parse(planned_end) < Date.parse(planned_start)) fail("계획 종료는 시작보다 빠를 수 없습니다.");
+  return {
   title: textField(body.title, "계획 제목", 110),
-  planned_start: dateField(body.planned_start, "계획 시작"),
+  planned_start, planned_end,
   estimated_minutes: numberField(body.estimated_minutes, "예상 시간(분)", 1, 10080),
   priority: numberField(body.priority, "우선순위", 1, 3),
   done_criteria: textField(body.done_criteria, "완료 기준", 800)
-});
+  };
+};
 const taskData = (body) => {
   const status = textField(body.status || "todo", "진행 상태", 12);
   if (!["todo", "doing", "done"].includes(status)) fail("진행 상태가 올바르지 않습니다.");
@@ -44,18 +49,19 @@ const taskData = (body) => {
     status,
     priority: numberField(body.priority, "우선순위", 1, 3),
     estimated_minutes: numberField(body.estimated_minutes, "예상 시간(분)", 0, 10080),
-    due_at: dateField(body.due_at, "마감 일시", true)
+    due_at: dateField(body.due_at, "마감 일시", true),
+    tag: textField(body.tag ?? "", "태그", 100, true)
   };
 };
 const now = () => new Date().toISOString();
 const all = async (db, sql) => (await db.prepare(sql).all()).results || [];
 async function snapshot(db) {
   const [plans, revisions, tasks, executions, retrospectives] = await Promise.all([
-    all(db, "SELECT * FROM plans ORDER BY id DESC LIMIT 200"),
-    all(db, "SELECT * FROM plan_revisions ORDER BY id ASC LIMIT 1000"),
-    all(db, "SELECT * FROM tasks ORDER BY id ASC LIMIT 1000"),
-    all(db, "SELECT * FROM executions ORDER BY id ASC LIMIT 1500"),
-    all(db, "SELECT * FROM retrospectives ORDER BY id DESC LIMIT 200")
+    all(db, "SELECT * FROM plans ORDER BY id DESC"),
+    all(db, "SELECT * FROM plan_revisions ORDER BY id ASC"),
+    all(db, "SELECT * FROM tasks ORDER BY id ASC"),
+    all(db, "SELECT * FROM executions ORDER BY id ASC"),
+    all(db, "SELECT * FROM retrospectives ORDER BY id DESC")
   ]);
   return { plans, revisions, tasks, executions, retrospectives, server_time: now() };
 }
@@ -64,11 +70,11 @@ async function processAction(db, body) {
   const action = body.action, at = now();
   if (action === "plan.create") {
     const v = planData(body);
-    const created = await db.prepare("INSERT INTO plans(title,planned_start,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?)")
-      .bind(v.title, v.planned_start, v.estimated_minutes, v.priority, v.done_criteria, at, at).run();
+    const created = await db.prepare("INSERT INTO plans(title,planned_start,planned_end,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+      .bind(v.title, v.planned_start, v.planned_end, v.estimated_minutes, v.priority, v.done_criteria, at, at).run();
     const id = created.meta.last_row_id;
-    await db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,0,?,?,?,?,?,?,?)")
-      .bind(id, v.title, v.planned_start, v.estimated_minutes, v.priority, v.done_criteria, "최초 계획", at).run();
+    await db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,planned_end,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,0,?,?,?,?,?,?,?,?)")
+      .bind(id, v.title, v.planned_start, v.planned_end, v.estimated_minutes, v.priority, v.done_criteria, "최초 계획", at).run();
     return { id, message: "계획과 최초 이력(0차)을 저장했습니다." };
   }
   if (action === "plan.seed_next") {
@@ -80,11 +86,12 @@ async function processAction(db, body) {
     const criteria = ("이전 회고 #" + from + "의 가장 중요한 개선점: " + old.top_improvement + " / 실천: " + old.next_plan_action).slice(0, 800);
     const plannedStart = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const duration = Math.max(1, Math.min(10080, Number(old.estimated_minutes)));
-    const result = await db.prepare("INSERT INTO plans(title,planned_start,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?)")
-      .bind(title, plannedStart, duration, 2, criteria, at, at).run();
+    const plannedEnd = new Date(Date.parse(plannedStart) + duration * 60000).toISOString();
+    const result = await db.prepare("INSERT INTO plans(title,planned_start,planned_end,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+      .bind(title, plannedStart, plannedEnd, duration, 2, criteria, at, at).run();
     const id = result.meta.last_row_id;
-    await db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,0,?,?,?,?,?,?,?)")
-      .bind(id, title, plannedStart, duration, 2, criteria, "회고 #" + from + "의 우선 개선점 반영", at).run();
+    await db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,planned_end,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,0,?,?,?,?,?,?,?,?)")
+      .bind(id, title, plannedStart, plannedEnd, duration, 2, criteria, "회고 #" + from + "의 우선 개선점 반영", at).run();
     return { id, source_plan_id: from, message: "이전 회고의 핵심 개선점을 새 계획에 반영했습니다." };
   }
   if (action === "plan.update") {
@@ -93,10 +100,10 @@ async function processAction(db, body) {
     const existing = await db.prepare("SELECT id FROM plans WHERE id=?").bind(id).first();
     if (!existing) fail("수정할 계획을 찾지 못했습니다.", 404);
     await db.batch([
-      db.prepare("UPDATE plans SET title=?, planned_start=?, estimated_minutes=?, priority=?, done_criteria=?, updated_at=? WHERE id=?")
-        .bind(v.title, v.planned_start, v.estimated_minutes, v.priority, v.done_criteria, at, id),
-      db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,(SELECT COALESCE(MAX(revision_number),0)+1 FROM plan_revisions WHERE plan_id=?),?,?,?,?,?,?,?)")
-        .bind(id, id, v.title, v.planned_start, v.estimated_minutes, v.priority, v.done_criteria, reason, at)
+      db.prepare("UPDATE plans SET title=?, planned_start=?, planned_end=?, estimated_minutes=?, priority=?, done_criteria=?, updated_at=? WHERE id=?")
+        .bind(v.title, v.planned_start, v.planned_end, v.estimated_minutes, v.priority, v.done_criteria, at, id),
+      db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,planned_end,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,(SELECT COALESCE(MAX(revision_number),0)+1 FROM plan_revisions WHERE plan_id=?),?,?,?,?,?,?,?,?)")
+        .bind(id, id, v.title, v.planned_start, v.planned_end, v.estimated_minutes, v.priority, v.done_criteria, reason, at)
     ]);
     return { id, message: "현재 계획과 변경 이력을 함께 저장했습니다." };
   }
@@ -104,16 +111,16 @@ async function processAction(db, body) {
     const planId = positiveId(body.plan_id, "계획 ID"), v = taskData(body);
     const exists = await db.prepare("SELECT id FROM plans WHERE id=?").bind(planId).first();
     if (!exists) fail("연결할 계획을 찾지 못했습니다.", 404);
-    const result = await db.prepare("INSERT INTO tasks(plan_id,title,status,priority,estimated_minutes,due_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(planId, v.title, v.status, v.priority, v.estimated_minutes, v.due_at, at, at).run();
+    const result = await db.prepare("INSERT INTO tasks(plan_id,title,status,priority,estimated_minutes,due_at,tag,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind(planId, v.title, v.status, v.priority, v.estimated_minutes, v.due_at, v.tag, at, at).run();
     return { id: result.meta.last_row_id, message: "할 일을 등록했습니다." };
   }
   if (action === "task.update") {
     const id = positiveId(body.id), v = taskData(body);
     const old = await db.prepare("SELECT id FROM tasks WHERE id=?").bind(id).first();
     if (!old) fail("할 일을 찾지 못했습니다.", 404);
-    await db.prepare("UPDATE tasks SET title=?,status=?,priority=?,estimated_minutes=?,due_at=?,updated_at=? WHERE id=?")
-      .bind(v.title, v.status, v.priority, v.estimated_minutes, v.due_at, at, id).run();
+    await db.prepare("UPDATE tasks SET title=?,status=?,priority=?,estimated_minutes=?,due_at=?,tag=?,updated_at=? WHERE id=?")
+      .bind(v.title, v.status, v.priority, v.estimated_minutes, v.due_at, v.tag, at, id).run();
     return { id, message: "할 일을 수정했습니다." };
   }
   if (action === "task.delete") {
@@ -161,7 +168,8 @@ async function processAction(db, body) {
     const aggregate = await db.prepare("SELECT COALESCE(SUM(e.duration_seconds),0) AS actual_seconds,COUNT(*) AS runs FROM executions e JOIN tasks t ON t.id=e.task_id WHERE t.plan_id=? AND e.ended_at IS NOT NULL")
       .bind(planId).first();
     if (!aggregate || aggregate.runs < 1) fail("회고 전에 완료된 실행 기록이 최소 1건 있어야 합니다.");
-    const estimatedSeconds = plan.estimated_minutes * 60;
+    const taskAggregate = await db.prepare("SELECT COALESCE(SUM(estimated_minutes),0) AS estimated_minutes FROM tasks WHERE plan_id=?").bind(planId).first();
+    const estimatedSeconds = Number(taskAggregate.estimated_minutes) * 60;
     const actualSeconds = Number(aggregate.actual_seconds);
     const deviation = actualSeconds - estimatedSeconds;
     await db.prepare("INSERT INTO retrospectives(plan_id,estimated_seconds,actual_seconds,deviation_seconds,went_well,problem,top_improvement,next_plan_action,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(plan_id) DO UPDATE SET estimated_seconds=excluded.estimated_seconds,actual_seconds=excluded.actual_seconds,deviation_seconds=excluded.deviation_seconds,went_well=excluded.went_well,problem=excluded.problem,top_improvement=excluded.top_improvement,next_plan_action=excluded.next_plan_action,created_at=excluded.created_at")
