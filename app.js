@@ -33,11 +33,11 @@
   const dateInput = iso => {
     const date = iso ? d(iso) : new Date();
     if (!date) return "";
-    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    const local = new Date(date.getTime() + 9 * 3600000);
     return local.toISOString().slice(0, 16);
   };
   const isoFromInput = id => {
-    const date = new Date(field(id));
+    const date = new Date(field(id) + "+09:00");
     return Number.isFinite(date.getTime()) ? date.toISOString() : "";
   };
   function secondsLabel(value, showZero = true) {
@@ -62,13 +62,19 @@
     let data;
     try { data = await res.json(); } catch (_) { throw new Error("서버가 JSON으로 응답하지 않았습니다. Pages Functions 배포 설정을 확인하세요."); }
     if (!res.ok) throw new Error(data.error || "D1 조회 오류");
-    if (!Array.isArray(data.plans) || !Array.isArray(data.tasks)) throw new Error("데이터베이스 응답 형식이 올바르지 않습니다.");
+    if (!["plans", "tasks", "revisions", "executions", "retrospectives"].every(key => Array.isArray(data?.[key]))) throw new Error("데이터베이스 응답 형식이 올바르지 않습니다.");
     return data;
   }
+  let hasSnapshot = false;
+  let latestRequest = 0;
   async function refresh() {
+    const request = ++latestRequest;
     setDbStatus("● 데이터 조회 중", "loading");
     try {
-      state = await getData();
+      const snapshot = await getData();
+      if (request !== latestRequest) return false;
+      state = snapshot;
+      hasSnapshot = true;
       if (!state.plans.some(p => p.id === selectedPlan)) {
         selectedPlan = state.plans[0]?.id ?? null;
         planEditMode = Boolean(selectedPlan);
@@ -78,7 +84,8 @@
       setDbStatus("● D1 연결 정상", "");
       return true;
     } catch (err) {
-      setDbStatus("● D1 연결 필요", "error");
+      if (request !== latestRequest) return false;
+      setDbStatus(hasSnapshot ? "● 재조회 실패 · 이전 기록 표시 중" : "● 기록 조회 실패", "error");
       toast(err.message || "데이터를 불러오지 못했습니다.", true);
       return false;
     }
@@ -95,8 +102,8 @@
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || "서버 저장 실패");
       if (done) done(payload);
-      await refresh();
-      toast(payload.message || "저장했습니다.");
+      const updated = await refresh();
+      toast(updated ? (payload.message || "저장했습니다.") : "저장했습니다. 최신 목록을 보려면 새로고침을 눌러 주세요.", !updated);
       return payload;
     } catch (err) {
       toast(err.message || "데이터를 저장하지 못했습니다.", true);
@@ -144,6 +151,20 @@
     document.querySelector("#plan").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function renderOverview() {
+    const plan = currentPlan();
+    const tasks = currentTasks(), runs = currentRuns();
+    const running = runs.filter(r => r.ended_at === null).length;
+    const completed = runs.filter(r => r.ended_at !== null);
+    const welcome = document.querySelector(".welcome");
+    welcome.querySelector("h2").textContent = plan ? plan.title : "첫 학습 계획을 세워 보세요";
+    const duration = completed.reduce((sum, run) => sum + Number(run.duration_seconds || 0), 0);
+    welcome.querySelector(":scope > p:not(.eyebrow)").textContent = plan
+      ? "선택한 계획 · 할 일 " + tasks.length + "개 · 완료한 공부 " + secondsLabel(duration) + (running ? " · 지금 실행 중 " + running + "건" : "")
+      : "공부할 내용과 완료 기준을 정하면 시간을 기록하고 회고를 남길 수 있습니다.";
+    const next = welcome.querySelector(".quick-actions a:last-child");
+    const step = !plan ? ["#plan", "첫 계획 작성"] : !tasks.length ? ["#tasks", "첫 할 일 등록"] : running ? ["#execution", "진행 중인 공부 보기"] : !completed.length ? ["#execution", "공부 시작"] : ["#reflection", currentRetro() ? "저장한 회고 보기" : "공부 회고 작성"];
+    next.href = step[0];
+    next.textContent = step[1];
     $("kpiPlans").textContent = state.plans.length;
     $("kpiDone").textContent = state.tasks.filter(t => t.status === "done").length;
     $("kpiExecutions").textContent = state.executions.filter(e => e.ended_at !== null).length;
@@ -340,6 +361,20 @@
     else if (!planEditMode) $("selectedPlanLabel").textContent = "새 계획을 작성하는 중입니다. 현재 할 일과 회고는 선택된 계획을 기준으로 표시됩니다.";
   }
   function wire() {
+    for (const input of document.querySelectorAll('input[type="datetime-local"]')) {
+      document.querySelector('label[for="' + input.id + '"]').append(" · 한국시간");
+    }
+    const selectNav = () => {
+      const target = location.hash || "#overview";
+      for (const link of document.querySelectorAll(".side-nav a")) {
+        const active = link.hash === target || (target === "#top" && link.hash === "#overview");
+        link.classList.toggle("active", active);
+        if (active) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      }
+    };
+    window.addEventListener("hashchange", selectNav);
+    selectNav();
     for (const b of document.querySelectorAll("[data-metric]")) b.addEventListener("click", () => renderMetricEvidence(b.dataset.metric, true));
     $("newPlanButton").addEventListener("click", () => { resetPlanForm(); $("planTitle").focus(); });
     $("reloadData").addEventListener("click", async () => { const ok = await refresh(); if (ok) toast("D1에서 최신 데이터를 다시 불러왔습니다."); });
