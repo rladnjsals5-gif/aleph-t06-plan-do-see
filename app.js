@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const LIMIT_NOTICE = "공개 실습 데이터만 입력해 주세요.";
+
   let state = { plans: [], revisions: [], tasks: [], executions: [], retrospectives: [] };
   let selectedPlan = null, planEditMode = false, editingTaskId = null, saving = false, toastTimeout = null;
   const item = (tag, className, contents) => {
@@ -59,6 +59,7 @@
   }
   async function getData() {
     const res = await fetch("/api?view=snapshot", { cache: "no-store", credentials: "same-origin" });
+    if (res.status === 401) { location.replace("/"); throw new Error("로그인이 필요합니다."); }
     let data;
     try { data = await res.json(); } catch (_) { throw new Error("서버가 JSON으로 응답하지 않았습니다. Pages Functions 배포 설정을 확인하세요."); }
     if (!res.ok) throw new Error(data.error || "D1 조회 오류");

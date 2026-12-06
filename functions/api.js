@@ -1,3 +1,4 @@
+import { authAction, identify, studyAction } from "../lib/account.js";
 /* T06 Plan·Do·See — Cloudflare Pages Function. D1 binding name: DB.
    Public coursework demo; all writers can edit shared sample records. */
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), {
@@ -55,23 +56,38 @@ const taskData = (body) => {
 };
 const now = () => new Date().toISOString();
 const all = async (db, sql) => (await db.prepare(sql).all()).results || [];
-async function snapshot(db) {
-  const [plans, revisions, tasks, executions, retrospectives] = await Promise.all([
-    all(db, "SELECT * FROM plans ORDER BY id DESC"),
-    all(db, "SELECT * FROM plan_revisions ORDER BY id ASC"),
-    all(db, "SELECT * FROM tasks ORDER BY id ASC"),
-    all(db, "SELECT * FROM executions ORDER BY id ASC"),
-    all(db, "SELECT * FROM retrospectives ORDER BY id DESC")
-  ]);
-  return { plans, revisions, tasks, executions, retrospectives, server_time: now() };
+async function snapshot(db, uid) {
+  const tables = {
+    plans: "SELECT * FROM plans WHERE owner=? ORDER BY id DESC",
+    tasks: "SELECT t.* FROM tasks t JOIN plans p ON p.id=t.plan_id WHERE p.owner=? ORDER BY t.id",
+    executions: "SELECT e.* FROM executions e JOIN tasks t ON t.id=e.task_id JOIN plans p ON p.id=t.plan_id WHERE p.owner=? ORDER BY e.id",
+    revisions: "SELECT r.* FROM plan_revisions r JOIN plans p ON p.id=r.plan_id WHERE p.owner=? ORDER BY r.id",
+    retrospectives: "SELECT r.* FROM retrospectives r JOIN plans p ON p.id=r.plan_id WHERE p.owner=? ORDER BY r.id DESC",
+    studies: "SELECT * FROM studies WHERE member_id=?",
+    days: "SELECT * FROM days WHERE member_id=? ORDER BY day"
+  };
+  const entries = await Promise.all(Object.entries(tables).map(async ([key,sql]) =>
+    [key,(await db.prepare(sql).bind(uid).all()).results]));
+  return {...Object.fromEntries(entries),server_time:now()};
 }
-async function processAction(db, body) {
+async function owned(db, uid, kind, id) {
+  const sql = {plan:"SELECT id FROM plans WHERE owner=? AND id=?",
+    task:"SELECT t.id FROM tasks t JOIN plans p ON p.id=t.plan_id WHERE p.owner=? AND t.id=?",
+    run:"SELECT e.id FROM executions e JOIN tasks t ON t.id=e.task_id JOIN plans p ON p.id=t.plan_id WHERE p.owner=? AND e.id=?"};
+  if (!await db.prepare(sql[kind]).bind(uid,positiveId(id)).first()) fail("자료를 찾을 수 없습니다.",404);
+}
+async function processAction(db, body, uid) {
+  const targets = {"plan.seed_next":["plan","source_plan_id"],"plan.update":["plan","id"],
+    "task.create":["plan","plan_id"],"task.update":["task","id"],"task.delete":["task","id"],
+    "execution.start":["task","task_id"],"execution.finish":["run","id"],"retro.save":["plan","plan_id"]};
+  const target = Object.hasOwn(targets,body.action) && targets[body.action];
+  if (target) await owned(db,uid,target[0],body[target[1]]);
   if (!body || typeof body !== "object" || Array.isArray(body)) fail("요청 데이터가 올바르지 않습니다.");
   const action = body.action, at = now();
   if (action === "plan.create") {
     const v = planData(body);
-    const created = await db.prepare("INSERT INTO plans(title,planned_start,planned_end,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(v.title, v.planned_start, v.planned_end, v.estimated_minutes, v.priority, v.done_criteria, at, at).run();
+    const created = await db.prepare("INSERT INTO plans(owner,title,planned_start,planned_end,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind(uid,v.title, v.planned_start, v.planned_end, v.estimated_minutes, v.priority, v.done_criteria, at, at).run();
     const id = created.meta.last_row_id;
     await db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,planned_end,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,0,?,?,?,?,?,?,?,?)")
       .bind(id, v.title, v.planned_start, v.planned_end, v.estimated_minutes, v.priority, v.done_criteria, "최초 계획", at).run();
@@ -87,8 +103,8 @@ async function processAction(db, body) {
     const plannedStart = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const duration = Math.max(1, Math.min(10080, Number(old.estimated_minutes)));
     const plannedEnd = new Date(Date.parse(plannedStart) + duration * 60000).toISOString();
-    const result = await db.prepare("INSERT INTO plans(title,planned_start,planned_end,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(title, plannedStart, plannedEnd, duration, 2, criteria, at, at).run();
+    const result = await db.prepare("INSERT INTO plans(owner,title,planned_start,planned_end,estimated_minutes,priority,done_criteria,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind(uid,title, plannedStart, plannedEnd, duration, 2, criteria, at, at).run();
     const id = result.meta.last_row_id;
     await db.prepare("INSERT INTO plan_revisions(plan_id,revision_number,title,planned_start,planned_end,estimated_minutes,priority,done_criteria,change_reason,created_at) VALUES(?,0,?,?,?,?,?,?,?,?)")
       .bind(id, title, plannedStart, plannedEnd, duration, 2, criteria, "회고 #" + from + "의 우선 개선점 반영", at).run();
@@ -182,16 +198,20 @@ async function handle(context, method) {
   try {
     const db = context.env.DB;
     if (!db) return json({ error: "D1 데이터베이스 연결이 필요합니다. Pages 설정에서 DB 바인딩을 추가하세요." }, 503);
+    const identity = await identify(db,context.request);
     if (method === "GET") {
       const url = new URL(context.request.url);
       const view = url.searchParams.get("view") || "snapshot";
+      if (!identity) return json({error:"로그인이 필요합니다."},401);
+      if (view === "me") return json({username:identity.username});
+      if (view === "plan") {const id=url.searchParams.get("id"); await owned(db,identity.id,"plan",id); return json(await db.prepare("SELECT * FROM plans WHERE id=? AND owner=?").bind(Number(id),identity.id).first());}
       if (view === "health") {
-        const row = await db.prepare("SELECT COUNT(*) AS count FROM plans").first();
+        const row = await db.prepare("SELECT COUNT(*) AS count FROM plans WHERE owner=?").bind(identity.id).first();
         return json({ ok: true, database: "D1", plans: row.count, checked_at: now() });
       }
       if (view === "snapshot" || view === "export") {
-        const data = await snapshot(db);
-        return json(data, 200, view === "export" ? { "Content-Disposition": 'attachment; filename="t06-plan-do-see.json"' } : {});
+        const data = await snapshot(db,identity.id);
+        return json(data, 200, view === "export" ? { "Content-Disposition": 'attachment; filename="t07-my-diary.json"' } : {});
       }
       return json({ error: "지원하지 않는 조회입니다." }, 400);
     }
@@ -203,9 +223,16 @@ async function handle(context, method) {
     if (source.length > 16000) return json({ error: "요청 데이터가 너무 큽니다." }, 413);
     let body;
     try { body = JSON.parse(source); } catch (_) { return json({ error: "JSON을 해석할 수 없습니다." }, 400); }
-    return json({ ok: true, ...(await processAction(db, body)) });
+    if (!body || typeof body.action !== "string") fail("요청을 확인하세요.");
+    if (body.action.startsWith("auth.")) {
+      const result = await authAction(db,body,identity,request);
+      return json(result.data,result.status || 200,result.cookie ? {"Set-Cookie":result.cookie} : {});
+    }
+    if (!identity) return json({error:"로그인이 필요합니다."},401);
+    if (body.action.startsWith("study.")) return json(await studyAction(db,body,identity.id));
+    return json({ ok: true, ...(await processAction(db, body, identity.id)) });
   } catch (err) {
-    if (err instanceof InputError) return json({ error: err.message }, err.status);
+    if (err instanceof InputError || err.name === "AccountError") return json({ error: err.message }, err.status);
     console.error("T06 API failure", err && err.message);
     return json({ error: "데이터 처리에 실패했습니다. D1 테이블 및 연결 설정을 확인하세요." }, 500);
   }

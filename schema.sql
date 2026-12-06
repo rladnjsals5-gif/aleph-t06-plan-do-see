@@ -1,8 +1,24 @@
--- T06 Plan·Do·See — schema reference.
--- This file matches the five D1 tables already created in the Cloudflare console.
--- Existing records are NOT deleted. Do not run destructive DROP statements.
+CREATE TABLE IF NOT EXISTS members (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE,
+ salt TEXT NOT NULL, verifier TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ digest TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+ expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_member ON sessions(member_id);
+CREATE TABLE IF NOT EXISTS studies (
+ member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+ rule TEXT NOT NULL, changed_rule TEXT, reason TEXT, changed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS days (
+ member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+ day TEXT NOT NULL, value INTEGER NOT NULL, note TEXT NOT NULL, recorded_at TEXT NOT NULL,
+ PRIMARY KEY(member_id,day)
+);
 CREATE TABLE IF NOT EXISTS plans (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner INTEGER REFERENCES members(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   planned_start TEXT NOT NULL,
   planned_end TEXT,
@@ -25,7 +41,7 @@ CREATE TABLE IF NOT EXISTS plan_revisions (
   done_criteria TEXT NOT NULL,
   change_reason TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (plan_id) REFERENCES plans(id),
+  FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE CASCADE,
   UNIQUE (plan_id, revision_number)
 );
 
@@ -43,7 +59,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   tag TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (plan_id) REFERENCES plans(id)
+  FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS executions (
@@ -61,7 +77,7 @@ CREATE TABLE IF NOT EXISTS executions (
     OR
     (ended_at IS NOT NULL AND duration_seconds IS NOT NULL AND finish_token IS NOT NULL)
   ),
-  FOREIGN KEY (task_id) REFERENCES tasks(id)
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS retrospectives (
@@ -77,6 +93,6 @@ CREATE TABLE IF NOT EXISTS retrospectives (
   top_improvement TEXT NOT NULL,
   next_plan_action TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (plan_id) REFERENCES plans(id),
+  FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE CASCADE,
   CHECK (deviation_seconds = actual_seconds - estimated_seconds)
 );
