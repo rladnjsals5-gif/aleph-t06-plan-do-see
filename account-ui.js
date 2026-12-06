@@ -12,6 +12,7 @@
  el("studyRule").parentElement.hidden=action==="day";el("studyNote").parentElement.hidden=action==="start";el("studySubmit").textContent={start:"관찰 규칙 고정",change:"3일차 전 규칙 변경",day:"오늘의 실측값 기록"}[action];el("studyForm").hidden=days.length>=5;
  }
  el("studyForm").onsubmit=async e=>{e.preventDefault();try{await api({action:"study."+action,rule:el("studyRule").value,note:el("studyNote").value});el("studyForm").reset();await render();}catch(err){alert(err.message);}};
+ el("claimForm").onsubmit=async e=>{e.preventDefault();try{await api({action:"auth.claim",code:el("claimCode").value.trim()});location.reload();}catch(err){alert(err.message);}};
  el("signout").onclick=async()=>{try{await api({action:"auth.logout"});location.replace("/");}catch(err){alert(err.message);}};
  el("manageForm").onsubmit=async e=>{e.preventDefault();const what=e.submitter.value;if(what==="delete"&&!confirm("계정과 모든 기록을 삭제할까요? 복구할 수 없습니다."))return;try{await api({action:"auth."+what,password:el("oldPassword").value,next:el("nextPassword").value});location.replace("/");}catch(err){alert(err.message);}};
  render().catch(err=>el("studySummary").textContent=err.message);

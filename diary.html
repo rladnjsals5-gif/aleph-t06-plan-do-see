@@ -120,15 +120,15 @@
        <div class="db-illustration"><span>브라우저</span><b aria-hidden="true">→</b><span>서버 API</span><b aria-hidden="true">→</b><span>Cloudflare D1</span></div>
        <p>이 웹사이트의 기록은 서버 데이터베이스에 저장됩니다. 같은 URL을 새로고침해도 기록을 다시 조회합니다.</p>
        <a class="button button-outline wide" id="exportData" href="/api?view=export" download="t06-plan-do-see.json">↓ 학습 기록 내보내기 (JSON)</a>
-       <p class="small-hint">다운로드는 현재 저장된 실습 데이터의 백업입니다. 내 계정의 기록만 포함합니다.</p>
+       <p class="small-hint">계정 정보와 비밀번호는 내보내기에서 제외합니다. 내 계정의 기록만 포함합니다.</p>
       </section>
      </aside>
     </div>
     <section class="panel" id="observe"><p class="eyebrow">5일 관찰</p><h2>계획 규칙을 바꾸면 하루에 완료하는 할 일 수가 달라질까?</h2>
-<p>한국시간 하루 동안 실행을 종료한 서로 다른 할 일 수(개)를 셉니다. 같은 할 일을 여러 번 끝내도 1개이며 0개인 날도 포함합니다. 결측일은 제외하고 이상값은 그대로 둡니다. 평균은 소수 첫째 자리까지 반올림하며 주 시작은 월요일입니다.</p>
+<p>한국시간 00:00 이상 다음 날 00:00 미만에 실행을 종료한 서로 다른 할 일 수(개)를 셉니다. 같은 할 일을 여러 번 끝내도 1개이며 0개인 날도 포함합니다. 결측일은 제외하고 이상값은 그대로 둡니다. 평균은 소수 첫째 자리까지 반올림하며 주 시작은 월요일입니다.</p>
 <p>먼저 교육 플랫폼에 같은 질문·지표·규칙을 남기세요. 그날 공부가 끝난 후 기록하면 실제 서버 날짜와 집계값이 고정됩니다.</p>
 <div id="studySummary" aria-live="polite"></div><form id="studyForm" class="form-grid"><label>계획 규칙<input maxlength="500" id="studyRule" placeholder="예: 공부할 할 일을 시작 전에 정한다"></label><label>오늘의 관찰 또는 변경 이유<textarea maxlength="500" id="studyNote"></textarea></label><button class="button button-primary" id="studySubmit"></button></form></section>
-<section class="panel" id="manage"><h2>계정 관리</h2><p>계정을 삭제하면 계획·실행·회고·관찰 기록과 세션이 함께 삭제됩니다. 필요한 기록은 먼저 JSON으로 내려받으세요.</p><form id="manageForm" class="form-grid"><label>현재 비밀번호<input type="password" id="oldPassword" autocomplete="current-password" required></label><label>새 비밀번호 · 12자 이상<input type="password" id="nextPassword" autocomplete="new-password"></label><button class="button button-outline" value="password">비밀번호 변경</button><button class="button button-ghost" value="delete">계정과 내 자료 삭제</button></form></section>
+<section class="panel" id="manage"><h2>계정 관리</h2><details><summary>T06 기록 가져오기</summary><form id="claimForm" class="form-grid"><label>본인에게 전달된 일회용 이관 코드<input id="claimCode" type="password" autocomplete="off" required></label><button class="button button-outline">내 계정에 연결</button></form></details><p>계정을 삭제하면 계획·실행·회고·관찰 기록과 세션이 함께 삭제됩니다. 필요한 기록은 먼저 JSON으로 내려받으세요.</p><form id="manageForm" class="form-grid"><label>현재 비밀번호<input type="password" id="oldPassword" autocomplete="current-password" required></label><label>새 비밀번호 · 12자 이상<input type="password" id="nextPassword" autocomplete="new-password"></label><button class="button button-outline" value="password">비밀번호 변경</button><button class="button button-ghost" value="delete">계정과 내 자료 삭제</button></form></section>
     <footer><strong>하루공부</strong><span>SKT ALEPH · T07 학습 다이어리 · 한국 시간 기준</span><span>계정별 학습 기록</span></footer>
    </main>
   </div>

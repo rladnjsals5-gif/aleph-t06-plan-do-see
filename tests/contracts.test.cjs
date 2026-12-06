@@ -17,7 +17,7 @@ test('01 API syntax is valid in standard JavaScript', () => {
 test('02 browser controller syntax is valid', () => assert.doesNotThrow(() => new vm.Script(ui)));
 test('03 five planned D1 tables match declared schema', () => {
   const names = [...schema.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map(m => m[1]);
-  assert.deepEqual(names, ['members','sessions','studies','days','plans', 'plan_revisions', 'tasks', 'executions', 'retrospectives']);
+  assert.deepEqual(names, ['members','sessions','studies','days','plans', 'plan_revisions', 'tasks', 'executions', 'retrospectives','legacy_claim']);
 });
 test('04 SQL schema is non-destructive and names the idempotency token', () => {
   assert.doesNotMatch(schema, /\bDROP\s+TABLE\b|\bDELETE\s+FROM\b/i);

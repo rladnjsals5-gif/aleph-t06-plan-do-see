@@ -96,3 +96,6 @@ CREATE TABLE IF NOT EXISTS retrospectives (
   FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE CASCADE,
   CHECK (deviation_seconds = actual_seconds - estimated_seconds)
 );
+CREATE TABLE IF NOT EXISTS legacy_claim (
+ digest TEXT PRIMARY KEY, claimed_by INTEGER REFERENCES members(id) ON DELETE SET NULL, used INTEGER NOT NULL DEFAULT 0
+);
